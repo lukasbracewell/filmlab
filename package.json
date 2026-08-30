@@ -1,0 +1,25 @@
+{
+  "name": "filmlab",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json",
+    "bake": "tmp/venv/bin/python tools/bake_assets.py",
+    "validate": "npx esbuild tools/validate.ts --bundle --platform=node --format=esm --outfile=tmp/validate.mjs --log-level=warning && node tmp/validate.mjs"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.0",
+    "@tsconfig/svelte": "^5.0.8",
+    "@types/node": "^24.13.3",
+    "playwright": "1.56",
+    "svelte": "^5.56.10",
+    "svelte-check": "^4.7.6",
+    "typescript": "~6.0.2",
+    "vite": "^8.2.2"
+  },
+  "description": "Browser port of the spektrafilm spectral film simulation, stage by stage."
+}
