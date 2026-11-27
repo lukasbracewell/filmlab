@@ -256,8 +256,7 @@ export class Lab {
     this.filmProfile = profile;
     this.paperProfile = await this.#fetchProfile(this.params.enlarger.paperStock);
     applyFilmSpecifics(this.params, profile);
-    const sample = this.samples.find((s) => s.id === 'photo') ?? this.samples[0];
-    if (sample) await this.openSample(sample);
+    // ALT2 opens without an automatically loaded sample photograph.
   }
 }
 
