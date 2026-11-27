@@ -7,10 +7,22 @@
   import Viewer from './lib/ui/Viewer.svelte';
 
   const mobile = new URLSearchParams(location.search).has('alt2');
+  let full = $state(false);
+  let before = $state(false);
+  let menu = $state('');
+  let filesInput: HTMLInputElement;
+  let photosInput: HTMLInputElement;
+  let presetInput: HTMLInputElement;
+  let presets = $state<{name:string,params:typeof lab.params}[]>(JSON.parse(localStorage.getItem('alt2-presets') || '[]'));
+  function download(blob:Blob,name:string){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+  function savePreset(){const name=prompt('Preset name');if(!name)return;const params=$state.snapshot(lab.params);presets=[{name,params},...presets.filter(p=>p.name!==name)];localStorage.setItem('alt2-presets',JSON.stringify(presets));download(new Blob([JSON.stringify({name,params},null,2)],{type:'application/json'}),name+'.json');}
+  async function applyPreset(p:typeof lab.params){await lab.setFilm(p.film.stock);await lab.setPaper(p.enlarger.paperStock);lab.params=JSON.parse(JSON.stringify(p));lab.render(0);menu='';}
+  async function importPreset(file:File){try{const p=JSON.parse(await file.text());if(!p.params?.film?.stock||!p.params?.enlarger?.paperStock)throw Error('Invalid preset');presets=[p,...presets.filter(x=>x.name!==p.name)];localStorage.setItem('alt2-presets',JSON.stringify(presets));await applyPreset(p.params);}catch(e){lab.error=String(e);}}
+  function exportPrint(){const im=lab.stage('scan')?.bitmap;if(!im)return;const c=document.createElement('canvas');c.width=im.width;c.height=im.height;c.getContext('2d')!.drawImage(im,0,0);c.toBlob(b=>{if(b)download(b,'RCS-ALT2-print.jpg')},'image/jpeg',1);}
   let showControls = $state(true);
   const meta = $derived(STAGE_META.find((s) => s.id === lab.activeStage)!);
   let previewPrinted = $state(false);
-  const current = $derived(lab.stage(previewPrinted ? 'scan' : lab.activeStage));
+  const current = $derived(lab.stage(before ? 'input' : previewPrinted ? 'scan' : lab.activeStage));
 
   let comparing = $state(false);
   /** Nested dragenter/dragleave pairs, so the overlay does not flicker. */
@@ -61,7 +73,7 @@
 <svelte:window onkeydown={onKey} />
 
 <div
-  class="app" class:mobile class:collapsed={mobile && !showControls}
+  class="app" class:mobile class:full={mobile && full} class:collapsed={mobile && !showControls}
   ondragenter={(e) => {
     if (e.dataTransfer?.types.includes('Files')) dragDepth += 1;
   }}
@@ -87,7 +99,18 @@
         <span class:busy={lab.status === 'rendering'}>{lab.totalMs.toFixed(0)} ms</span>
       {/if}
     </div>
+    {#if mobile}<div class="tools"><button onclick={()=>menu=menu==='presets'?'':'presets'}>Presets</button><button onclick={exportPrint}>Export</button><button onclick={()=>menu=menu==='import'?'':'import'}>Import</button></div>{/if}
   </header>
+  {#if mobile}
+    <input hidden type="file" bind:this={photosInput} accept="image/*" onchange={e=>{const f=e.currentTarget.files?.[0];if(f)lab.openFile(f);menu='';}}/>
+    <input hidden type="file" bind:this={filesInput} onchange={e=>{const f=e.currentTarget.files?.[0];if(f)lab.openFile(f);menu='';}}/>
+    <input hidden type="file" bind:this={presetInput} accept=".json" onchange={e=>{const f=e.currentTarget.files?.[0];if(f)void importPreset(f);}}/>
+    {#if menu}<div class="toolmenu">
+      {#if menu==='import'}<button onclick={()=>photosInput.click()}>Camera roll</button><button onclick={()=>filesInput.click()}>Files</button>
+      {:else}<button onclick={savePreset}>Save preset</button><button onclick={()=>presetInput.click()}>Load preset from Files</button>{#each presets as p}<button onclick={()=>applyPreset(p.params)}>{p.name}</button>{/each}{/if}
+      <button onclick={()=>menu=''}>Close</button>
+    </div>{/if}
+  {/if}
 
   {#if lab.error}
     <p class="error">{lab.error}</p>
@@ -99,12 +122,15 @@
     <section class="centre">
       <Viewer
         bitmap={current?.bitmap}
+        touchMode={mobile}
+        onbefore={(v)=>before=v}
         compare={compareStage?.bitmap}
         compareLabel={compareTitle}
-        label={previewPrinted ? 'Printed result' : meta.title}
+        label={before ? 'Original scene' : previewPrinted ? 'Printed result' : meta.title}
         busy={lab.status === 'rendering'}
       />
       <div class="hint">
+        {#if mobile}<button onclick={()=>full=!full}>{full?"X":"Full screen"}</button>{/if}
         <button class:on={previewPrinted} aria-pressed={previewPrinted} onclick={() => (previewPrinted = !previewPrinted)}>
           {previewPrinted ? 'Return to stage preview' : 'Preview printed result'}
         </button>
@@ -119,7 +145,7 @@
     </section>
 
     {#if mobile}<button class="panel-toggle" onclick={() => showControls = !showControls}>{showControls ? "Hide adjustments" : "Show adjustments"}</button>{/if}
-    <Controls {lab} />
+    <Controls {lab} {mobile} />
   </main>
 
   {#if dragDepth > 0}
@@ -287,4 +313,6 @@
   .mobile main :global(select) {font-size:16px;max-width:100%;}
   .mobile main :global(.bar button) {min-height:32px;}
   @media(max-width:480px){.mobile{border:0;max-height:none;}}
+
+.mobile .top{height:44px;gap:4px;padding:0 7px}.mobile .brand strong{font-size:11px}.tools{display:flex;gap:4px}.tools button,.toolmenu button{padding:7px;border:1px solid var(--line);border-radius:5px;font-size:11px}.toolmenu{position:absolute;top:45px;right:8px;z-index:30;background:var(--panel);padding:8px;display:grid;gap:5px;max-height:60vh;overflow:auto}.mobile{position:relative}.mobile main{grid-template-rows:minmax(140px,1fr) 48px 32px minmax(120px,38%)}.mobile.collapsed main{grid-template-rows:minmax(0,1fr) 48px 32px}.mobile main :global(nav li){flex:1 0 48px}.mobile main :global(nav button){height:40px;justify-content:center;padding:2px}.mobile main :global(nav canvas){display:none}.mobile main :global(nav .title){font-size:9px;line-height:10px}.mobile.full main{grid-template-rows:minmax(0,1fr)}.mobile.full main :global(nav),.mobile.full main :global(aside),.mobile.full .panel-toggle{display:none}.mobile.full .top{display:none}.mobile.full{grid-template-rows:minmax(0,1fr)}.mobile.full .hint button:not(:first-child){display:none}
 </style>

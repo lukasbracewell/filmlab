@@ -9,8 +9,10 @@
     compareLabel?: string;
     label?: string;
     busy?: boolean;
+    touchMode?: boolean;
+    onbefore?: (v:boolean)=>void;
   }
-  let { bitmap, compare, compareLabel = '', label = '', busy = false }: Props = $props();
+  let { bitmap, compare, compareLabel = '', label = '', busy = false, touchMode = false, onbefore }: Props = $props();
 
   let host = $state<HTMLDivElement>();
   let canvas = $state<HTMLCanvasElement>();
@@ -100,7 +102,13 @@
     null,
   );
 
+  const fingers = new Map<number,{x:number,y:number}>();
+  let hold: ReturnType<typeof setTimeout>|undefined;
+  let pinch = 0;
+  let held = false;
+  function endPointer(event:PointerEvent){fingers.delete(event.pointerId);clearTimeout(hold);pinch=0;dragging=null;if(held){onbefore?.(false);held=false;}}
   function onPointerDown(event: PointerEvent) {
+    if(touchMode){fingers.set(event.pointerId,{x:event.clientX,y:event.clientY});clearTimeout(hold);if(fingers.size===1){hold=setTimeout(()=>{held=true;onbefore?.(true)},450);}else{const [a,b]=[...fingers.values()];pinch=Math.hypot(a.x-b.x,a.y-b.y);dragging=null;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);return;}}
     const rect = host!.getBoundingClientRect();
     const nearSplit =
       !!compare && Math.abs(event.clientX - rect.left - rect.width * split) < 12;
@@ -115,6 +123,7 @@
   }
 
   function onPointerMove(event: PointerEvent) {
+    if(touchMode && fingers.has(event.pointerId)){fingers.set(event.pointerId,{x:event.clientX,y:event.clientY});if(fingers.size===2){const [a,b]=[...fingers.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch>0)zoom=Math.min(24,Math.max(.05,zoom*d/pinch));pinch=d;return;}if(dragging&&Math.hypot(event.clientX-dragging.x,event.clientY-dragging.y)>8)clearTimeout(hold);if(held)return;}
     if (!dragging) return;
     if (dragging.splitting) {
       const rect = host!.getBoundingClientRect();
@@ -156,8 +165,10 @@
     onwheel={onWheel}
     onpointerdown={onPointerDown}
     onpointermove={onPointerMove}
-    onpointerup={() => (dragging = null)}
-    onpointercancel={() => (dragging = null)}
+    onpointerup={endPointer}
+    onpointercancel={endPointer}
+    ondblclick={fit}
+    oncontextmenu={e=>{if(touchMode)e.preventDefault();}}
     role="presentation"
     class:grabbing={dragging && !dragging.splitting}
   >

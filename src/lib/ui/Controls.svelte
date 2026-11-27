@@ -21,8 +21,9 @@
 
   interface Props {
     lab: Lab;
+    mobile?: boolean;
   }
-  let { lab }: Props = $props();
+  let { lab, mobile = false }: Props = $props();
 
   const meta = $derived(STAGE_META.find((s) => s.id === lab.activeStage)!);
   const p = $derived(lab.params);
@@ -67,7 +68,7 @@
   }
 </script>
 
-<aside>
+<aside class:mobile>
   <header>
     <h2>{meta.title}</h2>
     <p>{meta.blurb}</p>
@@ -75,7 +76,7 @@
 
   <div class="scroll">
     {#if lab.activeStage === 'input'}
-      <Group title="Source image">
+      {#if !mobile}<Group title="Source image">
         <div class="samples">
           {#each lab.samples as sample (sample.id)}
             <button
@@ -99,9 +100,9 @@
           />
           Open a photo or RAW…
         </label>
-      </Group>
+      </Group>{/if}
 
-      <Group title="Working resolution" note="The film's grain, halation and coupler diffusion are sized in micrometres, so they scale with how many pixels cover the 35 mm frame.">
+      <Group title="Working resolution" note={mobile ? undefined : "The film's grain, halation and coupler diffusion are sized in micrometres, so they scale with how many pixels cover the 35 mm frame."}>
         <Slider
           label="Long edge"
           value={p.workingSize}
@@ -145,7 +146,7 @@
           onchange={(v) => set(() => (p.camera.exposureEv = v))}
         />
       </Group>
-      <Group title="Format and lens" note="Format sets how many micrometres one pixel covers, which drives every spatial effect downstream.">
+      <Group title="Format and lens" note={mobile ? undefined : "Format sets how many micrometres one pixel covers, which drives every spatial effect downstream."}>
         <Slider
           label="Film format"
           value={p.camera.filmFormatMm}
@@ -181,7 +182,7 @@
           onchange={(v) => lab.setFilm(v)}
         />
         {#if film && common}
-          <Plot
+          {#if !mobile}<Plot
             series={sensitivitySeries(film, common.wavelengths)}
             xLabel="wavelength (nm)"
             yLabel="log sensitivity"
@@ -189,18 +190,18 @@
             xRange={[380, 720]}
             yRange={[-4, 0.5]}
             caption="What each silver-halide layer actually responds to. These overlap heavily — which is why the simulation has to work in spectra, not in RGB."
-          />
-          <div class="legend">
+          />{/if}
+          {#if !mobile}<div class="legend">
             <span style="--c:{RGB_COLORS[0]}">red layer</span>
             <span style="--c:{RGB_COLORS[1]}">green layer</span>
             <span style="--c:{RGB_COLORS[2]}">blue layer</span>
-          </div>
+          </div>{/if}
         {/if}
       </Group>
 
       {#if film && common}
-        <Group title="Bandpass window" open={false}>
-          <Plot
+        {#if !mobile}<Group title="Bandpass window" open={false}>
+          {#if !mobile}<Plot
             series={windowSeries(film, common.wavelengths)}
             xLabel="wavelength (nm)"
             yLabel="transmittance"
@@ -208,13 +209,13 @@
             xRange={[380, 780]}
             yRange={[0, 1.05]}
             caption="A UV and an IR edge fitted per stock, folded into the sensitivities and renormalised so the film's white balance is untouched."
-          />
-        </Group>
+          />{/if}
+        </Group>{/if}
       {/if}
 
       <Group
         title="Halation"
-        note="Light that punches through the emulsion, bounces off the film base and comes back — reddest first, because the anti-halation layer absorbs it least."
+        note={mobile ? undefined : "Light that punches through the emulsion, bounces off the film base and comes back — reddest first, because the anti-halation layer absorbs it least."}
       >
         <Switch
           label="Active"
@@ -270,7 +271,7 @@
 
       <Group
         title="Highlight reconstruction"
-        note="An 8-bit source has already clipped its highlights. This rebuilds plausible pre-clip irradiance so halation has something bright to bloom from."
+        note={mobile ? undefined : "An 8-bit source has already clipped its highlights. This rebuilds plausible pre-clip irradiance so halation has something bright to bloom from."}
         open={false}
       >
         <Slider
@@ -306,9 +307,9 @@
     {/if}
 
     {#if lab.activeStage === 'filmDevelop'}
-      <Group
+      {#if !mobile}<Group
         title="Preview"
-        note="A colour negative really is this low in contrast and this orange — the detail is all there, which the print stage proves. The inspect view divides out the mask and undoes the film's gamma, exactly as a film scanner does."
+        note={mobile ? undefined : "A colour negative really is this low in contrast and this orange — the detail is all there, which the print stage proves. The inspect view divides out the mask and undoes the film's gamma, exactly as a film scanner does."}
       >
         <div class="segmented">
           {#each [['negative', 'As negative'], ['inverted', 'Inspect (inverted)']] as [value, text] (value)}
@@ -320,22 +321,22 @@
             </button>
           {/each}
         </div>
-      </Group>
+      </Group>{/if}
 
-      <Group title="Development" note="Dividing the log-exposure axis by gamma is a contrast change — the same thing a longer development time does.">
+      <Group title="Development" note={mobile ? undefined : "Dividing the log-exposure axis by gamma is a contrast change — the same thing a longer development time does."}>
         {#if film}
-          <Plot
+          {#if !mobile}<Plot
             series={characteristicSeries(film)}
             xLabel="log exposure"
             yLabel="density"
             xTicks={[-3, -1, 1, 3]}
             caption="The stock's measured D-logE curves. The long straight section is why negative film has so much latitude; the offset between channels is the orange mask."
-          />
-          <div class="legend">
+          />{/if}
+          {#if !mobile}<div class="legend">
             <span style="--c:{CMY_COLORS[0]}">cyan dye</span>
             <span style="--c:{CMY_COLORS[1]}">magenta</span>
             <span style="--c:{CMY_COLORS[2]}">yellow</span>
-          </div>
+          </div>{/if}
         {/if}
         <Slider
           label="Contrast (all layers)"
@@ -350,7 +351,7 @@
 
       <Group
         title="DIR couplers"
-        note="Density forming in one layer releases inhibitor that suppresses development nearby and in the other layers. Turn it off to see how much of colour negative's saturation and edge crispness this one mechanism buys."
+        note={mobile ? undefined : "Density forming in one layer releases inhibitor that suppresses development nearby and in the other layers. Turn it off to see how much of colour negative's saturation and edge crispness this one mechanism buys."}
       >
         <Switch
           label="Active"
@@ -414,7 +415,7 @@
           reset={0.06}
           onchange={(v) => set(() => (p.film.dirCouplers.diffusionTailWeight = v))}
         />
-        <table class="matrix mono">
+        {#if !mobile}<table class="matrix mono">
           <caption>inhibition: donor layer → receiving layer</caption>
           <thead>
             <tr><th></th><th>→R</th><th>→G</th><th>→B</th></tr>
@@ -429,12 +430,12 @@
               </tr>
             {/each}
           </tbody>
-        </table>
+        </table>{/if}
       </Group>
 
       <Group
         title="Grain"
-        note="Grain is sized in micrometres, so a pixel that covers 30 µm of film already averages thousands of crystals. Raise the working resolution, shrink the format, or enlarge the particles to bring it into view."
+        note={mobile ? undefined : "Grain is sized in micrometres, so a pixel that covers 30 µm of film already averages thousands of crystals. Raise the working resolution, shrink the format, or enlarge the particles to bring it into view."}
       >
         <Switch
           label="Active"
@@ -492,7 +493,7 @@
         </div>
       </Group>
 
-      <Group title="Grain per layer" open={false} note="Blue-sensitive crystals are the largest and the fastest, so the yellow layer is always the grainiest. Fog is the density each layer carries before any exposure at all.">
+      <Group title="Grain per layer" open={false} note={mobile ? undefined : "Blue-sensitive crystals are the largest and the fastest, so the yellow layer is always the grainiest. Fog is the density each layer carries before any exposure at all."}>
         {#each ['Red', 'Green', 'Blue'] as name, c (name)}
           <Slider
             label="{name} particle scale"
@@ -534,7 +535,7 @@
           onchange={(v) => set(() => (p.enlarger.illuminant = v))}
         />
         {#if common}
-          <Plot
+          {#if !mobile}<Plot
             series={enlargerSeries(common, p.enlarger.illuminant, [
               lab.neutral[0],
               lab.neutral[1] + p.enlarger.mFilterShift,
@@ -545,10 +546,10 @@
             xTicks={VISIBLE_TICKS}
             xRange={[380, 780]}
             caption="Dashed: the bare lamp. Filled: what reaches the negative after the C/M/Y wedges. Move the shifts below and watch the printing light change shape."
-          />
+          />{/if}
         {/if}
         {#if paper && common}
-          <Plot
+          {#if !mobile}<Plot
             series={sensitivitySeries(paper, common.wavelengths)}
             xLabel="wavelength (nm)"
             yLabel="paper log sensitivity"
@@ -556,23 +557,23 @@
             xRange={[380, 720]}
             yRange={[-4, 0.5]}
             caption="Print paper's layers are far more narrowly separated than film's — it only ever has to see one negative under one lamp."
-          />
+          />{/if}
         {/if}
         {#if film && common}
-          <Plot
+          {#if !mobile}<Plot
             series={dyeSeries(film, common.wavelengths)}
             xLabel="wavelength (nm)"
             yLabel="dye density"
             xTicks={VISIBLE_TICKS}
             xRange={[380, 720]}
             caption="The negative's imaging dyes and (dashed) its coloured support — the orange mask, which corrects the dyes' unwanted absorptions during printing."
-          />
+          />{/if}
         {/if}
       </Group>
 
       <Group
         title="Filter pack"
-        note="Kodak CC units on the dichroic head: 100 units is one density, a 90% cut. Auto uses spektrafilm's measured neutral pack for this film and paper."
+        note={mobile ? undefined : "Kodak CC units on the dichroic head: 100 units is one density, a 90% cut. Auto uses spektrafilm's measured neutral pack for this film and paper."}
       >
         <Switch
           label="Auto neutral pack"
@@ -654,16 +655,16 @@
     {#if lab.activeStage === 'printDevelop'}
       <Group
         title="Paper contrast"
-        note="The paper's curves are a fit of three sub-layer CDFs. Scaling a sub-layer's centre and width together is an exact contrast change that leaves its share of D-max alone."
+        note={mobile ? undefined : "The paper's curves are a fit of three sub-layer CDFs. Scaling a sub-layer's centre and width together is an exact contrast change that leaves its share of D-max alone."}
       >
         {#if paper}
-          <Plot
+          {#if !mobile}<Plot
             series={paperCurveSeries(paper, p.paper)}
             xLabel="log exposure"
             yLabel="density"
             xTicks={[-3, -1, 1, 3]}
             caption="Grey: the profile's fitted curves. Coloured: what the morph is developing against right now."
-          />
+          />{/if}
         {/if}
         <Switch
           label="Morph active"
@@ -753,7 +754,7 @@
           onchange={(v) => set(() => (p.scanner.viewingIlluminant = v))}
         />
         {#if common}
-          <Plot
+          {#if !mobile}<Plot
             series={[
               {
                 x: common.wavelengths,
@@ -766,21 +767,21 @@
             yLabel="relative power"
             xTicks={VISIBLE_TICKS}
             xRange={[380, 780]}
-          />
+          />{/if}
         {/if}
         {#if paper && common}
-          <Plot
+          {#if !mobile}<Plot
             series={dyeSeries(paper, common.wavelengths)}
             xLabel="wavelength (nm)"
             yLabel="dye density"
             xTicks={VISIBLE_TICKS}
             xRange={[380, 720]}
             caption="The paper's own dye set. Its transmittance under the viewing light, integrated against the CIE observer, is the colour you finally see."
-          />
+          />{/if}
         {/if}
       </Group>
 
-      <Group title="Veiling glare" note="Light scattered off the print surface and inside the scanner. A small lift, but it is what keeps the deepest blacks from looking synthetic.">
+      <Group title="Veiling glare" note={mobile ? undefined : "Light scattered off the print surface and inside the scanner. A small lift, but it is what keeps the deepest blacks from looking synthetic."}>
         <Switch
           label="Active"
           checked={p.scanner.glare.active}
@@ -840,7 +841,7 @@
         />
       </Group>
 
-      <Group title="Output" note="The dye set reaches colours sRGB cannot show. Compression reduces chroma at constant OkLab lightness and hue, and rolls off above diffuse white, so nothing has to be hard-clipped.">
+      <Group title="Output" note={mobile ? undefined : "The dye set reaches colours sRGB cannot show. Compression reduces chroma at constant OkLab lightness and hue, and rolls off above diffuse white, so nothing has to be hard-clipped."}>
         <Switch
           label="Gamut compression"
           checked={p.scanner.gamutCompress}
