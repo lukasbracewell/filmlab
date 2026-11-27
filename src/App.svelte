@@ -7,7 +7,8 @@
   import Viewer from './lib/ui/Viewer.svelte';
 
   const meta = $derived(STAGE_META.find((s) => s.id === lab.activeStage)!);
-  const current = $derived(lab.stage(lab.activeStage));
+  let previewPrinted = $state(false);
+  const current = $derived(lab.stage(previewPrinted ? 'scan' : lab.activeStage));
 
   let comparing = $state(false);
   /** Nested dragenter/dragleave pairs, so the overlay does not flicker. */
@@ -32,7 +33,7 @@
     return index > 0 ? STAGE_META[index - 1].id : null;
   });
   const compareStage = $derived(
-    comparing && previousId ? lab.stage(previousId) : undefined,
+    !previewPrinted && comparing && previousId ? lab.stage(previousId) : undefined,
   );
   const compareTitle = $derived(
     previousId ? STAGE_META.find((s) => s.id === previousId)!.title : '',
@@ -98,11 +99,14 @@
         bitmap={current?.bitmap}
         compare={compareStage?.bitmap}
         compareLabel={compareTitle}
-        label={meta.title}
+        label={previewPrinted ? 'Printed result' : meta.title}
         busy={lab.status === 'rendering'}
       />
       <div class="hint">
-        <button class:on={comparing} onclick={() => (comparing = !comparing)} disabled={!previousId}>
+        <button class:on={previewPrinted} aria-pressed={previewPrinted} onclick={() => (previewPrinted = !previewPrinted)}>
+          {previewPrinted ? 'Return to stage preview' : 'Preview printed result'}
+        </button>
+        <button class:on={comparing && !previewPrinted} onclick={() => (comparing = !comparing)} disabled={!previousId || previewPrinted}>
           {comparing ? 'Comparing with previous stage' : 'Compare with previous stage'}
         </button>
         <span class="keys"

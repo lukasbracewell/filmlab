@@ -33,13 +33,13 @@
   const pct = $derived(((value - min) / (max - min)) * 100);
 </script>
 
-<label class="row" class:disabled title={hint}>
+<label class="row" class:disabled title={reset !== undefined ? `${hint ? hint + " · " : ""}Double-click to reset` : hint}>
   <span
     class="name"
     ondblclick={() => reset !== undefined && onchange(reset)}
     role="presentation">{label}</span
   >
-  <span class="val mono">{shown}{unit}</span>
+  <span class="val mono" role="presentation" ondblclick={() => !disabled && reset !== undefined && onchange(reset)} title={reset !== undefined ? "Double-click to reset" : undefined}>{shown}{unit}</span>
   <input
     type="range"
     {min}
@@ -49,6 +49,7 @@
     {disabled}
     style="--pct:{pct}%"
     oninput={(e) => onchange(Number(e.currentTarget.value))}
+    ondblclick={() => !disabled && reset !== undefined && onchange(reset)}
   />
 </label>
 
