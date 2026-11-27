@@ -6,6 +6,8 @@
   import StageRail from './lib/ui/StageRail.svelte';
   import Viewer from './lib/ui/Viewer.svelte';
 
+  const mobile = new URLSearchParams(location.search).has('alt2');
+  let showControls = $state(true);
   const meta = $derived(STAGE_META.find((s) => s.id === lab.activeStage)!);
   let previewPrinted = $state(false);
   const current = $derived(lab.stage(previewPrinted ? 'scan' : lab.activeStage));
@@ -59,7 +61,7 @@
 <svelte:window onkeydown={onKey} />
 
 <div
-  class="app"
+  class="app" class:mobile class:collapsed={mobile && !showControls}
   ondragenter={(e) => {
     if (e.dataTransfer?.types.includes('Files')) dragDepth += 1;
   }}
@@ -72,7 +74,7 @@
   <header class="top">
     <div class="brand">
       <span class="dot"></span>
-      <strong>filmlab</strong>
+      <strong>{mobile ? "RCS FILM LAB ALT2" : "filmlab"}</strong>
       <span class="sub">spectral film simulation, one stage at a time</span>
     </div>
     <div class="stats mono">
@@ -116,6 +118,7 @@
       </div>
     </section>
 
+    {#if mobile}<button class="panel-toggle" onclick={() => showControls = !showControls}>{showControls ? "Hide adjustments" : "Show adjustments"}</button>{/if}
     <Controls {lab} />
   </main>
 
@@ -257,4 +260,31 @@
       grid-template-columns: 180px minmax(0, 1fr) 300px;
     }
   }
+
+  .mobile {width:100%;max-width:430px;margin:auto;height:100dvh;max-height:932px;border:1px solid var(--line);grid-template-rows:auto minmax(0,1fr);}
+  .mobile .top {height:48px;padding:0 12px;}
+  .mobile .sub,.mobile .stats,.mobile .keys {display:none;}
+  .mobile main {display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(160px, 1fr) 84px 40px minmax(140px, 38%);}
+  .mobile .centre {grid-row:1;}
+  .mobile main :global(nav) {grid-row:2;border-top:1px solid var(--line);border-right:0;}
+  .mobile .panel-toggle {grid-row:3;background:var(--panel);color:var(--accent);border-top:1px solid var(--line);font-size:12px;}
+  .mobile main :global(aside) {grid-row:4;border-left:0;}
+  .mobile.collapsed main {grid-template-rows:minmax(0,1fr) 84px 40px;}
+  .mobile.collapsed main :global(aside) {display:none;}
+  .mobile .hint {gap:6px;padding:6px;justify-content:center;}
+  .mobile .hint button {min-height:36px;flex:1;font-size:11px;}
+  .mobile main :global(nav h2) {display:none;}
+  .mobile main :global(nav ol) {display:flex;overflow-x:auto;overflow-y:hidden;padding:4px;gap:4px;min-height:0;}
+  .mobile main :global(nav li) {flex:0 0 94px;}
+  .mobile main :global(nav button) {display:flex;flex-direction:column;gap:2px;padding:3px;text-align:center;height:74px;}
+  .mobile main :global(nav canvas) {width:48px;height:32px;}
+  .mobile main :global(nav .sub),.mobile main :global(nav .ms),.mobile main :global(nav .link),.mobile main :global(nav .head) {display:none;}
+  .mobile main :global(nav .title) {font-size:10px;line-height:12px;}
+  .mobile main :global(aside header) {padding:8px 12px;}
+  .mobile main :global(aside header p) {display:none;}
+  .mobile main :global(aside .scroll) {padding:0 12px 24px;}
+  .mobile main :global(input[type=range]) {height:32px;touch-action:pan-y;}
+  .mobile main :global(select) {font-size:16px;max-width:100%;}
+  .mobile main :global(.bar button) {min-height:32px;}
+  @media(max-width:480px){.mobile{border:0;max-height:none;}}
 </style>
