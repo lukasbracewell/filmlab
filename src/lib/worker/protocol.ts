@@ -6,6 +6,7 @@ export type ToWorker =
   | { type: 'init' }
   | { type: 'load'; bitmap: ImageBitmap; maxSize: number; token: number }
   | { type: 'loadRaw'; image: Img; maxSize: number; token: number }
+  | { type: 'export'; params: Params; token: number }
   | { type: 'run'; params: Params; token: number };
 
 export interface StagePreview {
@@ -15,6 +16,7 @@ export interface StagePreview {
 }
 
 export type FromWorker =
+  | { type: 'exported'; blob: Blob }
   | { type: 'progress'; label: string }
   | { type: 'ready'; profiles: ProfileIndexEntry[]; illuminants: string[] }
   | { type: 'loaded'; token: number; width: number; height: number }

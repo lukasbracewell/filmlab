@@ -18,10 +18,13 @@
   function savePreset(){const name=prompt('Preset name');if(!name)return;const params=$state.snapshot(lab.params);presets=[{name,params},...presets.filter(p=>p.name!==name)];localStorage.setItem('alt2-presets',JSON.stringify(presets));download(new Blob([JSON.stringify({name,params},null,2)],{type:'application/json'}),name+'.json');}
   async function applyPreset(p:typeof lab.params){await lab.setFilm(p.film.stock);await lab.setPaper(p.enlarger.paperStock);lab.params=JSON.parse(JSON.stringify(p));lab.render(0);menu='';}
   async function importPreset(file:File){try{const p=JSON.parse(await file.text());if(!p.params?.film?.stock||!p.params?.enlarger?.paperStock)throw Error('Invalid preset');presets=[p,...presets.filter(x=>x.name!==p.name)];localStorage.setItem('alt2-presets',JSON.stringify(presets));await applyPreset(p.params);}catch(e){lab.error=String(e);}}
-  function exportPrint(){const im=lab.stage('scan')?.bitmap;if(!im)return;const c=document.createElement('canvas');c.width=im.width;c.height=im.height;c.getContext('2d')!.drawImage(im,0,0);c.toBlob(b=>{if(b)download(b,'RCS-ALT2-print.jpg')},'image/jpeg',1);}
+  let exporting=$state(false);
+  let exportFile=$state<File|null>(null);
+  async function sharePrint(){if(!exportFile)return;try{if(navigator.canShare?.({files:[exportFile]}))await navigator.share({files:[exportFile]});else download(exportFile,exportFile.name);}catch(e){if((e as Error).name!=='AbortError')lab.error=String(e);}}
+  async function exportPrint(destination:'files'|'photos'){exporting=true;exportFile=null;try{const blob=await lab.exportFull();exportFile=new File([blob],'RCS-ALT2-print.jpg',{type:'image/jpeg'});if(destination==='files'){download(blob,exportFile.name);menu='';}else{menu='export';}}catch(e){lab.error=String(e);}finally{exporting=false;}}
   let showControls = $state(true);
   const meta = $derived(STAGE_META.find((s) => s.id === lab.activeStage)!);
-  let previewPrinted = $state(false);
+  let previewPrinted = $state(mobile);
   const current = $derived(lab.stage(before ? 'input' : previewPrinted ? 'scan' : lab.activeStage));
 
   let comparing = $state(false);
@@ -47,7 +50,7 @@
     return index > 0 ? STAGE_META[index - 1].id : null;
   });
   const compareStage = $derived(
-    !previewPrinted && comparing && previousId ? lab.stage(previousId) : undefined,
+    !mobile && !previewPrinted && comparing && previousId ? lab.stage(previousId) : undefined,
   );
   const compareTitle = $derived(
     previousId ? STAGE_META.find((s) => s.id === previousId)!.title : '',
@@ -99,7 +102,7 @@
         <span class:busy={lab.status === 'rendering'}>{lab.totalMs.toFixed(0)} ms</span>
       {/if}
     </div>
-    {#if mobile}<div class="tools"><button onclick={()=>menu=menu==='presets'?'':'presets'}>Presets</button><button onclick={exportPrint}>Export</button><button onclick={()=>menu=menu==='import'?'':'import'}>Import</button></div>{/if}
+    {#if mobile}<div class="tools"><button onclick={()=>menu=menu==='presets'?'':'presets'}>Presets</button><button onclick={()=>menu=menu==="export"?"":"export"}>{exporting?"Rendering…":"Export"}</button><button onclick={()=>menu=menu==='import'?'':'import'}>Import</button></div>{/if}
   </header>
   {#if mobile}
     <input hidden type="file" bind:this={photosInput} accept="image/*" onchange={e=>{const f=e.currentTarget.files?.[0];if(f)lab.openFile(f);menu='';}}/>
@@ -107,6 +110,7 @@
     <input hidden type="file" bind:this={presetInput} accept=".json" onchange={e=>{const f=e.currentTarget.files?.[0];if(f)void importPreset(f);}}/>
     {#if menu}<div class="toolmenu">
       {#if menu==='import'}<button onclick={()=>photosInput.click()}>Camera roll</button><button onclick={()=>filesInput.click()}>Files</button>
+      {:else if menu==='export'}<button disabled={exporting} onclick={()=>exportPrint('files')}>Export to Files</button><button disabled={exporting} onclick={()=>exportPrint('photos')}>Export to Camera Roll</button>{#if exportFile}<button onclick={sharePrint}>Share / Save Image</button>{/if}
       {:else}<button onclick={savePreset}>Save preset</button><button onclick={()=>presetInput.click()}>Load preset from Files</button>{#each presets as p}<button onclick={()=>applyPreset(p.params)}>{p.name}</button>{/each}{/if}
       <button onclick={()=>menu=''}>Close</button>
     </div>{/if}
@@ -134,9 +138,9 @@
         <button class:on={previewPrinted} aria-pressed={previewPrinted} onclick={() => (previewPrinted = !previewPrinted)}>
           {previewPrinted ? 'Return to stage preview' : 'Preview printed result'}
         </button>
-        <button class:on={comparing && !previewPrinted} onclick={() => (comparing = !comparing)} disabled={!previousId || previewPrinted}>
+        {#if !mobile}<button class:on={comparing && !previewPrinted} onclick={() => (comparing = !comparing)} disabled={!previousId || previewPrinted}>
           {comparing ? 'Comparing with previous stage' : 'Compare with previous stage'}
-        </button>
+        </button>{/if}
         <span class="keys"
           >scroll to zoom · drag to pan · drop a photo to load it · <kbd>1</kbd>–<kbd>7</kbd>
           stages · <kbd>c</kbd> compare</span

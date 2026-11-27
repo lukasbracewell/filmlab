@@ -9,7 +9,7 @@
   }
   let { title, note, open = true, children }: Props = $props();
   // svelte-ignore state_referenced_locally -- `open` is only the initial state
-  let expanded = $state(open);
+  let expanded = $state(open && !new URLSearchParams(location.search).has('alt2'));
 </script>
 
 <section>

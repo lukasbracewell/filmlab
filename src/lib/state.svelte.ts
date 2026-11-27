@@ -47,6 +47,30 @@ export class Lab {
   totalMs = $state(0);
 
   #worker: Worker;
+  async exportFull():Promise<Blob>{
+    const raw=this.#raw, bitmap=this.#bitmap;
+    if(!raw&&!bitmap)throw Error('Import an image first');
+    const params=$state.snapshot(this.params);
+    const worker=new PipelineWorker();
+    return new Promise<Blob>((resolve,reject)=>{
+      const fail=(e:unknown)=>{worker.terminate();reject(e);};
+      worker.onerror=e=>fail(Error(e.message||'Full-resolution render failed'));
+      worker.onmessage=async(event:MessageEvent<FromWorker>)=>{
+        const m=event.data;
+        try{
+          if(m.type==='ready'){
+            const size=Math.max(raw?.width??bitmap!.width,raw?.height??bitmap!.height);
+            params.workingSize=size;
+            if(raw)worker.postMessage({type:'loadRaw',image:raw,maxSize:size,token:1});
+            else{const copy=await createImageBitmap(bitmap!);worker.postMessage({type:'load',bitmap:copy,maxSize:size,token:1},[copy]);}
+            worker.postMessage({type:'export',params,token:1});
+          }else if(m.type==='exported'){worker.terminate();resolve(m.blob);}
+          else if(m.type==='error')fail(Error(m.message));
+        }catch(e){fail(e);}
+      };
+      worker.postMessage({type:'init'});
+    });
+  }
   #bitmap: ImageBitmap | null = null;
   #raw: Img | null = null;
   #importId = 0;

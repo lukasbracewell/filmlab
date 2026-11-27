@@ -75,6 +75,17 @@ self.onmessage = async (event: MessageEvent<ToWorker>) => {
       return;
     }
 
+    if(message.type==='export'){
+      if(!lab||!source)throw Error('No source image');
+      const result=lab.run(source,message.params);
+      const stage=result.stages.find(s=>s.id==='scan');
+      if(!stage)throw Error('No printed result');
+      const bitmap=await createImageBitmap(stage.preview);
+      const canvas=new OffscreenCanvas(bitmap.width,bitmap.height);
+      canvas.getContext('2d')!.drawImage(bitmap,0,0);bitmap.close();
+      const blob=await canvas.convertToBlob({type:'image/jpeg',quality:1});
+      post({type:'exported',blob});return;
+    }
     if (message.type === 'run') {
       if (!lab || !source) return;
       const result = lab.run(source, message.params);
