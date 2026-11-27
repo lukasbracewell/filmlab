@@ -5,6 +5,7 @@
   import Controls from './lib/ui/Controls.svelte';
   import StageRail from './lib/ui/StageRail.svelte';
   import Viewer from './lib/ui/Viewer.svelte';
+  import { bundledPresets } from './lib/presets';
 
   const mobile = new URLSearchParams(location.search).has('alt2');
   let full = $state(false);
@@ -13,7 +14,7 @@
   let filesInput: HTMLInputElement;
   let photosInput: HTMLInputElement;
   let presetInput: HTMLInputElement;
-  let presets = $state<{name:string,params:typeof lab.params}[]>(JSON.parse(localStorage.getItem('alt2-presets') || '[]'));
+  let presets = $state<{name:string,params:typeof lab.params}[]>([...bundledPresets(), ...JSON.parse(localStorage.getItem('alt2-presets') || '[]')]);
   function download(blob:Blob,name:string){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}
   function savePreset(){const name=prompt('Preset name');if(!name)return;const params=$state.snapshot(lab.params);presets=[{name,params},...presets.filter(p=>p.name!==name)];localStorage.setItem('alt2-presets',JSON.stringify(presets));download(new Blob([JSON.stringify({name,params},null,2)],{type:'application/json'}),name+'.json');}
   async function applyPreset(p:typeof lab.params){await lab.setFilm(p.film.stock);await lab.setPaper(p.enlarger.paperStock);lab.params=JSON.parse(JSON.stringify(p));lab.render(0);menu='';}
@@ -21,7 +22,7 @@
   let exporting=$state(false);
   let exportFile=$state<File|null>(null);
   async function sharePrint(){if(!exportFile)return;try{if(navigator.canShare?.({files:[exportFile]}))await navigator.share({files:[exportFile]});else download(exportFile,exportFile.name);}catch(e){if((e as Error).name!=='AbortError')lab.error=String(e);}}
-  async function exportPrint(destination:'files'|'photos'){exporting=true;exportFile=null;try{const blob=await lab.exportFull();exportFile=new File([blob],'RCS-ALT2-print.jpg',{type:'image/jpeg'});if(destination==='files'){download(blob,exportFile.name);menu='';}else{menu='export';}}catch(e){lab.error=String(e);}finally{exporting=false;}}
+  async function exportPrint(destination:'files'|'photos'){exporting=true;try{const blob=await lab.exportFull();const file=new File([blob],'RCS-ALT2-print.jpg',{type:'image/jpeg'});exportFile=file;if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:'RCS FILM LAB ALT2'});menu='';}else{download(blob,file.name);menu='';}}catch(e){if((e as Error).name!=='AbortError')lab.error=String(e);}finally{exporting=false;}}
   let showControls = $state(true);
   const meta = $derived(STAGE_META.find((s) => s.id === lab.activeStage)!);
   let previewPrinted = $state(mobile);
@@ -320,3 +321,4 @@
 
 .mobile .top{height:44px;gap:4px;padding:0 7px}.mobile .brand strong{font-size:11px}.tools{display:flex;gap:4px}.tools button,.toolmenu button{padding:7px;border:1px solid var(--line);border-radius:5px;font-size:11px}.toolmenu{position:absolute;top:45px;right:8px;z-index:30;background:var(--panel);padding:8px;display:grid;gap:5px;max-height:60vh;overflow:auto}.mobile{position:relative}.mobile main{grid-template-rows:minmax(140px,1fr) 48px 32px minmax(120px,38%)}.mobile.collapsed main{grid-template-rows:minmax(0,1fr) 48px 32px}.mobile main :global(nav li){flex:1 0 48px}.mobile main :global(nav button){height:40px;justify-content:center;padding:2px}.mobile main :global(nav canvas){display:none}.mobile main :global(nav .title){font-size:9px;line-height:10px}.mobile.full main{grid-template-rows:minmax(0,1fr)}.mobile.full main :global(nav),.mobile.full main :global(aside),.mobile.full .panel-toggle{display:none}.mobile.full .top{display:none}.mobile.full{grid-template-rows:minmax(0,1fr)}.mobile.full .hint button:not(:first-child){display:none}
 </style>
+
