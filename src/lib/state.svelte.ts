@@ -1,5 +1,7 @@
 /** App state: the parameter tree, the worker, and the rendered stages. */
 
+import { decodeRaw, rawExtensions } from './raw';
+import type { Img } from './engine/types';
 import { defaultParams } from './engine/defaults';
 import { applyFilmSpecifics } from './engine/specifics';
 import type {
@@ -46,6 +48,8 @@ export class Lab {
 
   #worker: Worker;
   #bitmap: ImageBitmap | null = null;
+  #raw: Img | null = null;
+  #importId = 0;
   #token = 0;
   #loadedAt = -1;
   #timer: ReturnType<typeof setTimeout> | null = null;
@@ -91,13 +95,27 @@ export class Lab {
   }
 
   async openFile(file: File) {
-    const bitmap = await createImageBitmap(file);
-    this.#setSource(bitmap, file.name);
+    const id=++this.#importId;
+    this.error=null;
+    try {
+      if(rawExtensions.test(file.name)){
+        const img=await decodeRaw(file);
+        if(id!==this.#importId)return;
+        this.#bitmap?.close();this.#bitmap=null;this.#raw=img;
+        this.sourceName=file.name;this.#loadedAt=-1;this.render(0);
+      } else {
+        const bitmap=await createImageBitmap(file);
+        if(id!==this.#importId){bitmap.close();return;}
+        this.#setSource(bitmap,file.name);
+      }
+    } catch(e){if(id===this.#importId)this.error=e instanceof Error?e.message:String(e);}
   }
 
   async openSample(sample: SampleEntry) {
+    const id=++this.#importId;
     const response = await fetch(`${import.meta.env.BASE_URL}samples/${sample.file}`);
     const bitmap = await createImageBitmap(await response.blob());
+    if(id!==this.#importId){bitmap.close();return;}
     this.#setSource(bitmap, sample.title);
   }
 
@@ -119,17 +137,24 @@ export class Lab {
   #setSource(bitmap: ImageBitmap, name: string) {
     this.#bitmap?.close();
     this.#bitmap = bitmap;
+    this.#raw=null;
     this.sourceName = name;
     this.#loadedAt = -1;
     this.render(0);
   }
 
   #dispatchRun() {
-    if (this.status === 'booting' || !this.#bitmap) return;
+    if (this.status === 'booting' || (!this.#bitmap && !this.#raw)) return;
     this.status = 'rendering';
     const token = ++this.#token;
     if (this.#loadedAt !== this.params.workingSize) {
       this.#loadedAt = this.params.workingSize;
+      if(this.#raw){
+        this.#send({type:'loadRaw',image:this.#raw,maxSize:this.params.workingSize,token});
+        this.#send({type:'run',params:$state.snapshot(this.params),token});
+        return;
+      }
+      if(!this.#bitmap)return;
       // ImageBitmaps are consumed on transfer, so hand over a clone.
       void createImageBitmap(this.#bitmap).then((copy) => {
         this.#send({ type: 'load', bitmap: copy, maxSize: this.params.workingSize, token }, [copy]);

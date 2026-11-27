@@ -50,6 +50,19 @@ self.onmessage = async (event: MessageEvent<ToWorker>) => {
       return;
     }
 
+    if(message.type==='loadRaw'){
+      const im=message.image,scale=Math.min(1,message.maxSize/Math.max(im.width,im.height));
+      const width=Math.max(1,Math.round(im.width*scale)),height=Math.max(1,Math.round(im.height*scale));
+      const data=new Float32Array(width*height*3);
+      for(let y=0;y<height;y++) for(let x=0;x<width;x++){
+        const x0=Math.floor(x*im.width/width),x1=Math.floor((x+1)*im.width/width);
+        const y0=Math.floor(y*im.height/height),y1=Math.floor((y+1)*im.height/height);
+        let r=0,g=0,b=0,n=0;
+        for(let j=y0;j<y1;j++)for(let i=x0;i<x1;i++){const k=(j*im.width+i)*3;r+=im.data[k];g+=im.data[k+1];b+=im.data[k+2];n++;}
+        const k=(y*width+x)*3;data[k]=r/n;data[k+1]=g/n;data[k+2]=b/n;
+      }
+      source={width,height,data};post({type:'loaded',token:message.token,width,height});return;
+    }
     if (message.type === 'load') {
       source = toLinearImage(message.bitmap, message.maxSize);
       message.bitmap.close();

@@ -91,13 +91,13 @@
         <label class="upload">
           <input
             type="file"
-            accept="image/*"
+            accept="image/*,.dng,.cr2,.cr3,.crw,.nef,.nrw,.arw,.sr2,.srf,.raf,.rw2,.rwl,.orf,.ori,.pef,.srw,.iiq,.3fr,.fff,.mrw,.x3f,.mos,.mef,.erf,.kdc,.dcr"
             onchange={(e) => {
               const file = e.currentTarget.files?.[0];
               if (file) lab.openFile(file);
             }}
           />
-          Open a photo…
+          Open a photo or RAW…
         </label>
       </Group>
 

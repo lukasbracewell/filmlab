@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { rawExtensions } from './lib/raw';
   import { STAGE_META } from './lib/engine/defaults';
   import { lab } from './lib/state.svelte';
   import Controls from './lib/ui/Controls.svelte';
@@ -14,7 +15,7 @@
 
   function firstImage(transfer: DataTransfer | null): File | null {
     for (const file of transfer?.files ?? []) {
-      if (file.type.startsWith('image/')) return file;
+      if (file.type.startsWith('image/') || rawExtensions.test(file.name)) return file;
     }
     return null;
   }

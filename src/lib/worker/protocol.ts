@@ -1,10 +1,11 @@
 /** Messages between the UI thread and the simulation worker. */
 
-import type { Params, ProfileIndexEntry, StageId } from '../engine/types';
+import type { Img, Params, ProfileIndexEntry, StageId } from '../engine/types';
 
 export type ToWorker =
   | { type: 'init' }
   | { type: 'load'; bitmap: ImageBitmap; maxSize: number; token: number }
+  | { type: 'loadRaw'; image: Img; maxSize: number; token: number }
   | { type: 'run'; params: Params; token: number };
 
 export interface StagePreview {

@@ -21,5 +21,8 @@
     "typescript": "~6.0.2",
     "vite": "^8.2.2"
   },
-  "description": "Browser port of the spektrafilm spectral film simulation, stage by stage."
+  "description": "Browser port of the spektrafilm spectral film simulation, stage by stage.",
+  "dependencies": {
+    "flashraw": "0.5.3"
+  }
 }
