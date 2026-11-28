@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+mkdir -p src/lib
 cp /tmp/filmlab-base/src/lib/presets.ts src/lib/presets.ts
 python3 - <<'PY'
 from pathlib import Path
@@ -10,7 +11,7 @@ if "from './lib/presets'" not in s:
         " import Viewer from './lib/ui/Viewer.svelte';",
         " import Viewer from './lib/ui/Viewer.svelte';\n import { bundledPresets } from './lib/presets';"
     )
-old = "let presets = $state<{name:string,params:typeof lab.params}[]>(JSON.parse(localStorage.getItem('alt2-presets') || '[]'));"
+old = "let presets = $state<{name:string,params:typeof lab.params}[]>(JSON.parse(localStorage.getItem('alt2-presets') or '[]'));"
 new = "let presets = $state<{name:string,params:typeof lab.params}[]>([...bundledPresets(), ...JSON.parse(localStorage.getItem('alt2-presets') || '[]')]);"
 if old in s:
     s = s.replace(old, new)
