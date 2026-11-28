@@ -35,7 +35,7 @@ s = s.replace(
 )
 # Merge the approved built-in presets with user presets already stored on-device.
 import re
-preset_line = re.compile(r"let presets = \\$state<.*?\(JSON\.parse\(localStorage\.getItem\('alt2-presets'\) \\|\\| '\\[\\]'\)\);")
+preset_line = re.compile(r"let presets\\s*=\\s*\\$state<[^;]+;")
 s = preset_line.sub("let presets = $state<{name:string,params:typeof lab.params}[]>([...bundledPresets(), ...JSON.parse(localStorage.getItem('alt2-presets') || '[]')]);", s, count=1)
 app.write_text(s)
 
