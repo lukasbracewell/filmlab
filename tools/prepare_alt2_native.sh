@@ -37,6 +37,10 @@ s = s.replace(
 import re
 preset_line = re.compile(r"let presets\\s*=\\s*\\$state<[^;]+;")
 s = preset_line.sub("let presets = $state<{name:string,params:typeof lab.params}[]>([...bundledPresets(), ...JSON.parse(localStorage.getItem('alt2-presets') || '[]')]);", s, count=1)
+required = ["const mobile = isNative ||", "from './lib/presets'", "bundledPresets()", "saveToPhotos", "saveToFiles"]
+missing = [item for item in required if item not in s]
+if missing:
+    raise SystemExit("ALT2 patch verification failed: " + ", ".join(missing))
 app.write_text(s)
 
 Path("src/lib/native.ts").write_text(r"""import { Capacitor } from '@capacitor/core';
