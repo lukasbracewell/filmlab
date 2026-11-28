@@ -1,16 +1,27 @@
 #!/usr/bin/env bash
 set -euo pipefail
-python3 - <<'PY'
+mkdir -p src/lib
+curl -fsSL https://raw.githubusercontent.com/lukasbracewell/filmlab/6d14c6302c1b76d849e099206cfba2a46d3368eb/src/lib/presets.ts -o src/lib/presets.ts
+python3 - <<'PY
 from pathlib import Path
 import re
 
 app = Path("src/App.svelte")
 s = app.read_text()
 
+# Native builds must use the approved compact ALT2/mobile layout.
+if "const mobile = isNative ||" not in s:
+    s = s.replace("  const mobile = new URLSearchParams(location.search).has('alt2');", "  const mobile = isNative || new URLSearchParams(location.search).has('alt2');")
+
 if "from './lib/native'" not in s:
     s = s.replace(
         "  import Viewer from './lib/ui/Viewer.svelte';",
         "  import Viewer from './lib/ui/Viewer.svelte';\n  import { isNative, pickFromPhotos, pickFromFiles, saveToPhotos, saveToFiles } from './lib/native';"
+    )
+if "from './lib/presets'" not in s:
+    s = s.replace(
+        "  import Viewer from './lib/ui/Viewer.svelte';",
+        "  import Viewer from './lib/ui/Viewer.svelte';\n  import { bundledPresets } from './lib/presets';"
     )
 
 native_export = """  async function exportPrint(destination:'files'|'photos'){exporting=true;try{const blob=await lab.exportFull();const file=new File([blob],'RCS-ALT2-print.jpg',{type:'image/jpeg'});exportFile=file;if(isNative){if(destination==='photos')await saveToPhotos(blob,file.name);else await saveToFiles(blob,file.name);menu='';}else if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:'RCS FILM LAB ALT2'});menu='';}else{download(blob,file.name);menu='';}}catch(e){if((e as Error).name!=='AbortError')lab.error=String(e);}finally{exporting=false;}}
@@ -22,6 +33,10 @@ s = s.replace(
     "<button onclick={()=>photosInput.click()}>Camera roll</button><button onclick={()=>filesInput.click()}>Files</button>",
     "<button onclick={()=>isNative?importNative('photos'):photosInput.click()}>Camera roll</button><button onclick={()=>isNative?importNative('files'):filesInput.click()}>Files</button>"
 )
+# Merge the approved built-in presets with user presets already stored on-device.
+import re
+preset_line = re.compile(r"let presets = \\$state<.*?\(JSON\.parse\(localStorage\.getItem\('alt2-presets'\) \\|\\| '\\[\\]'\)\);")
+s = preset_line.sub("let presets = $state<{name:string,params:typeof lab.params}[]>([...bundledPresets(), ...JSON.parse(localStorage.getItem('alt2-presets') || '[]')]);", s, count=1)
 app.write_text(s)
 
 Path("src/lib/native.ts").write_text(r"""import { Capacitor } from '@capacitor/core';
@@ -61,8 +76,12 @@ async function base64FromBlob(blob: Blob): Promise<string> {
   return btoa(binary);
 }
 
-export async function saveToPhotos(blob: Blob, _filename: string): Promise<void> {
-  if (isNative) await Media.savePhoto({ path: 'data:image/jpeg;base64,' + await base64FromBlob(blob) });
+export async function saveToPhotos(blob: Blob, filename: string): Promise<void> {
+  if (!isNative) return;
+  const path = 'exports/' + Date.now() + '-' + filename;
+  await Filesystem.writeFile({ path, data: await base64FromBlob(blob), directory: Directory.Cache });
+  const { uri } = await Filesystem.getUri({ path, directory: Directory.Cache });
+  await Media.savePhoto({ path: uri });
 }
 
 export async function saveToFiles(blob: Blob, filename: string): Promise<void> {
